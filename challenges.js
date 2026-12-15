@@ -4,6 +4,20 @@
   const safe = value => typeof escapeHtml === 'function' ? escapeHtml(String(value ?? '')) : String(value ?? '');
   const categories = ['🍬 Вкусняшки', '📚 Учёба', '🎁 Призы', '⭐ Привилегии'];
   const statusText = { pending:'Ждёт ответа', accepted:'Принят', declined:'Отклонён', completed:'Выполнен', cancelled:'Отменён' };
+  const challengeTemplates = [
+    { icon:'🔎', title:'Финансовый детектив', description:'Найди три необязательные траты и предложи для каждой более выгодную замену.', reward:15 },
+    { icon:'🎯', title:'Цена цели', description:'Выбери финансовую цель и составь понятный план накопления: нужная сумма, срок и шаги.', reward:20 },
+    { icon:'🪙', title:'Копилка недели', description:'Откладывай небольшую сумму пять дней подряд и запиши, от какой траты удалось отказаться.', reward:15 },
+    { icon:'🛒', title:'Умный покупатель', description:'Сравни цену одного товара в трёх местах и объясни, какой вариант действительно выгоднее.', reward:10 },
+    { icon:'🧭', title:'Семейный штурман', description:'Обсуди дома одну полезную финансовую привычку и расскажи, как её можно применять.', reward:10 },
+    { icon:'📣', title:'Реклама под лупой', description:'Найди рекламный приём и объясни, как он подталкивает человека к покупке.', reward:15 },
+    { icon:'📊', title:'Месяц финансового капитана', description:'В течение месяца веди учёт своих доходов и расходов. В конце сгруппируй траты, найди три главных вывода и предложи личное финансовое правило на следующий месяц.', reward:80, mission:true, duration:'30 дней' },
+    { icon:'🚀', title:'Накопи на большую цель', description:'Выбери реальную цель, узнай её стоимость, рассчитай срок и сумму регулярного пополнения. Отмечай прогресс каждую неделю и представь итоговый маршрут накопления.', reward:70, mission:true, duration:'3–4 недели' },
+    { icon:'🏪', title:'Создай свой мини-бизнес', description:'Придумай полезный продукт или услугу, определи покупателей, рассчитай расходы, цену и возможную прибыль. Подготовь короткую презентацию проекта.', reward:100, mission:true, duration:'2 недели' },
+    { icon:'🛟', title:'Антикризисный план', description:'Составь бюджет для ситуации, в которой семейный доход неожиданно уменьшился на 25%. Определи обязательные расходы, возможную экономию и резервный план.', reward:60, mission:true, duration:'1 неделя' },
+    { icon:'🏫', title:'Финансовый проект для школы', description:'Предложи, как разумно использовать условный бюджет 20 000 рублей для улучшения класса или школы. Подготовь смету, аргументы и ожидаемую пользу.', reward:80, mission:true, duration:'2 недели' },
+    { icon:'🤝', title:'Благотворительная экспедиция', description:'Придумай полезную акцию, определи цель сбора, составь бюджет, план продвижения и прозрачный итоговый отчёт.', reward:90, mission:true, duration:'3 недели' }
+  ];
   let preferredStudentId = '';
 
   function currentClass() { return typeof getCurrentClass === 'function' ? getCurrentClass() : null; }
@@ -17,16 +31,17 @@
       <div id="modal-challenges-manager" class="modal-overlay engagement-overlay" onclick="closeModalOverlay(event)">
         <section class="engagement-dialog challenge-dialog" role="dialog" aria-modal="true" aria-labelledby="challenge-manager-title">
           <button class="engagement-close" type="button" onclick="closeModal('modal-challenges-manager')" aria-label="Закрыть">×</button>
-          <header class="engagement-header"><span>${icon('M4 19h16M6 17 4 7l5 3 3-6 3 6 5-3-2 10H6Z')}</span><div><h2 id="challenge-manager-title">Вызовы ученикам</h2><p>Создайте задание, назначьте награду и выберите участников</p></div></header>
+          <header class="engagement-header"><span>${icon('M4 19h16M6 17 4 7l5 3 3-6 3 6 5-3-2 10H6Z')}</span><div><small>КАПИТАНСКИЙ ЖУРНАЛ</small><h2 id="challenge-manager-title">Новый вызов экипажу</h2><p>Задайте цель, выберите участников и назначьте награду</p></div></header>
           <div class="engagement-layout">
             <form id="challenge-form" class="engagement-form" onsubmit="submitTeacherChallenge(event)">
-              <label>Название вызова<input id="challenge-title" maxlength="80" required placeholder="Например: Финансовый детектив"></label>
-              <label>Что нужно сделать<textarea id="challenge-description" maxlength="500" required rows="4" placeholder="Опишите условия и результат"></textarea></label>
-              <label>Награда<div class="engagement-coin-input"><img src="Монета.webp" alt=""><input id="challenge-reward" type="number" min="0" max="100" value="10" required><span>финкоинов</span></div></label>
-              <fieldset><legend><span>Кому отправить</span><button type="button" onclick="toggleAllChallengeStudents()">Выбрать всех</button></legend><div id="challenge-students" class="challenge-students"></div></fieldset>
-              <button class="engagement-primary" type="submit">Бросить вызов <span>→</span></button>
+              <section class="challenge-templates"><div><strong>Готовые идеи</strong><small>Сначала большие миссии, затем быстрые вызовы</small></div><div class="challenge-template-list">${challengeTemplates.map((item,index)=>({item,index})).sort((left,right)=>Number(Boolean(right.item.mission))-Number(Boolean(left.item.mission))).map(({item,index})=>`<button type="button" data-template-index="${index}" class="${item.mission?'mission':''}" onclick="applyChallengeTemplate(${index})"><span>${item.icon}</span><b>${item.title}</b>${item.mission?`<em>${item.duration}</em>`:''}</button>`).join('')}</div></section>
+              <div class="challenge-form-heading"><span>1</span><div><strong>Условия вызова</strong><small>Что нужно сделать и сколько финкоинов получит ученик</small></div></div>
+              <div class="challenge-form-top"><label>Название<input id="challenge-title" maxlength="80" required placeholder="Финансовый детектив"></label><label>Награда<div class="engagement-coin-input"><img src="Монета.webp" alt=""><input id="challenge-reward" type="number" min="0" max="100" value="10" required><span>финкоинов</span></div></label></div>
+              <label>Описание задания<textarea id="challenge-description" maxlength="500" required rows="3" placeholder="Коротко опишите условия и ожидаемый результат"></textarea></label>
+              <fieldset><legend><span><i>2</i><b>Выберите участников</b></span><button type="button" onclick="toggleAllChallengeStudents()">Выбрать всех</button></legend><div id="challenge-students" class="challenge-students"></div></fieldset>
+              <button class="engagement-primary" type="submit"><span class="challenge-submit-icon">⚓</span><span>Отправить вызов</span><b>→</b></button>
             </form>
-            <section class="engagement-list-panel"><div class="engagement-list-heading"><div><h3>Отправленные вызовы</h3><p>После выполнения подтвердите результат</p></div><b id="challenge-count">0</b></div><div id="challenge-list" class="engagement-list"></div></section>
+            <section class="engagement-list-panel"><div class="engagement-list-heading"><div><small>ИСТОРИЯ</small><h3>Отправленные вызовы</h3><p>Подтверждайте выполнение и следите за ответами</p></div><b id="challenge-count">0</b></div><div id="challenge-list" class="engagement-list"></div></section>
           </div>
         </section>
       </div>
@@ -57,7 +72,7 @@
       <h4>${safe(item.title)}</h4><p>${safe(item.description)}</p><small>${safe(studentName(cls, item.studentId))}</small>
       ${item.status === 'accepted' ? `<button class="challenge-complete" onclick="completeTeacherChallenge('${item.id}')">Подтвердить выполнение и начислить</button>` : ''}
       ${['pending','accepted'].includes(item.status) ? `<button class="challenge-cancel" onclick="cancelTeacherChallenge('${item.id}')">Отменить вызов</button>` : ''}
-    </article>`).join('') : '<div class="engagement-empty"><span>⚓</span><strong>Вызовов пока нет</strong><p>Создайте первый маршрут для экипажа.</p></div>';
+    </article>`).join('') : `<div class="engagement-empty challenge-empty"><span class="challenge-empty-compass">${icon('M12 2v3m0 14v3M2 12h3m14 0h3m-4.9-7.1-2.1 2.1M7 17l-2.1 2.1m12.2 0L15 17M7 7 4.9 4.9M12 8l2.8 3.2L12 16l-2.8-4.8L12 8Z')}</span><small>ЖУРНАЛ ЧИСТ</small><strong>Здесь появятся вызовы</strong><p>Заполните форму — первый маршрут<br>отправится выбранным ученикам.</p><i></i></div>`;
     renderEngagementBadges();
   }
 
@@ -65,6 +80,16 @@
     const inputs = [...document.querySelectorAll('#challenge-students input')];
     const value = inputs.some(input => !input.checked);
     inputs.forEach(input => { input.checked = value; });
+  };
+
+  window.applyChallengeTemplate = function (index) {
+    const template = challengeTemplates[index];
+    if (!template) return;
+    document.getElementById('challenge-title').value = template.title;
+    document.getElementById('challenge-description').value = template.description;
+    document.getElementById('challenge-reward').value = template.reward;
+    document.querySelectorAll('.challenge-template-list button').forEach(button => button.classList.toggle('selected', Number(button.dataset.templateIndex) === index));
+    window.PirateSound?.play('click');
   };
 
   window.openChallengesManager = function (studentId = '') {

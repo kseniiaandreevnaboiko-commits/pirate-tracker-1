@@ -87,3 +87,96 @@
   .suggestion-decision { grid-template-columns: 1fr; }
   .suggestion-decision > div { grid-column: auto; flex-direction: column-reverse; }
 }
+
+/* Challenge composer v2 */
+.challenge-dialog { width: min(980px, calc(100vw - 48px)); height: min(720px, calc(100dvh - 48px)); max-height: none; border-color: rgba(235,190,79,.78); border-radius: 22px; background: #f5eedb; box-shadow: 0 30px 90px rgba(0,8,15,.6), 0 0 0 1px rgba(255,221,129,.08); }
+.challenge-dialog .engagement-header { position: relative; min-height: 88px; padding: 16px 70px 15px 24px; gap: 14px; overflow: hidden; background: radial-gradient(circle at 77% 18%,rgba(55,179,174,.22),transparent 28%),linear-gradient(112deg,#0d4c5a,#092c3b 72%); }
+.challenge-dialog .engagement-header:after { content:''; position:absolute; right:75px; top:-54px; width:190px; height:190px; opacity:.07; border:1px solid #f3ca6b; border-radius:50%; box-shadow:0 0 0 18px transparent,0 0 0 19px #f3ca6b,0 0 0 38px transparent,0 0 0 39px #f3ca6b; }
+.challenge-dialog .engagement-header > span { width:48px; height:48px; border-radius:14px; }
+.challenge-dialog .engagement-header > div { position:relative; z-index:1; }
+.challenge-dialog .engagement-header small { display:block; margin-bottom:3px; color:#e7bc58; font-size:9px; font-weight:900; letter-spacing:.16em; }
+.challenge-dialog .engagement-header h2 { margin:0 0 3px; font-size:24px; }
+.challenge-dialog .engagement-header p { font-size:12px; }
+.challenge-dialog .engagement-close { top:24px; right:23px; width:40px; height:40px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.12); transition:.18s ease; }
+.challenge-dialog .engagement-close:hover { color:#172f39; background:#f2c65e; transform:rotate(5deg); }
+.challenge-dialog .engagement-layout { height:calc(100% - 88px); max-height:none; grid-template-columns:minmax(0,1.14fr) minmax(350px,.86fr); }
+.challenge-dialog .engagement-form { min-height:0; padding:16px 18px; display:flex; flex-direction:column; gap:10px; overflow:hidden; border-right:1px solid #d5c596; background:linear-gradient(145deg,#fffaf0,#f6efdb); }
+.challenge-dialog .engagement-form > label { margin:0; }
+.challenge-templates { display:grid; grid-template-columns:118px minmax(0,1fr); align-items:center; gap:11px; padding:9px 10px; border:1px solid #dfcfaa; border-radius:12px; background:rgba(255,255,255,.62); }
+.challenge-templates > div:first-child strong,.challenge-templates > div:first-child small { display:block; }
+.challenge-templates > div:first-child strong { color:#173e49; font:700 13px Georgia,serif; }
+.challenge-templates > div:first-child small { margin-top:2px; color:#8a816b; font-size:9px; }
+.challenge-template-list { min-width:0; display:flex; gap:6px; overflow-x:auto; padding:1px 1px 4px; scrollbar-width:thin; }
+.challenge-template-list::-webkit-scrollbar { height:3px; }
+.challenge-template-list::-webkit-scrollbar-track { background:transparent; }
+.challenge-template-list::-webkit-scrollbar-thumb { border-radius:999px; background:#b9a36f; }
+.challenge-template-list button { min-width:max-content; display:flex; align-items:center; gap:5px; padding:7px 9px; border:1px solid #d8caa7; border-radius:9px; color:#35535b; background:#fff; font-size:10px; cursor:pointer; transition:.18s ease; }
+.challenge-template-list button span { font-size:15px; }
+.challenge-template-list button b { font-weight:800; }
+.challenge-template-list button:hover,.challenge-template-list button.selected { border-color:#148b88; color:#096965; background:#e8f6f1; box-shadow:inset 0 0 0 1px rgba(20,139,136,.18); }
+.challenge-template-list button em { margin-left:2px; padding:2px 5px; border-radius:999px; color:#71500d; background:#f6dfa3; font-size:7px; font-style:normal; font-weight:900; letter-spacing:.04em; text-transform:uppercase; }
+.challenge-template-list button.mission { border-color:#d1ad55; color:#5f4715; background:linear-gradient(180deg,#fffaf0,#f8ebc7); }
+.challenge-template-list button.mission:hover,.challenge-template-list button.mission.selected { border-color:#b88920; color:#4c3609; background:#f7e2a8; box-shadow:inset 0 0 0 1px rgba(184,137,32,.2); }
+.challenge-form-heading { display:flex; align-items:center; gap:9px; }
+.challenge-form-heading > span,.challenge-dialog .engagement-form legend i { width:25px; height:25px; display:grid; place-items:center; flex:0 0 auto; border-radius:50%; color:#fff; background:#0d7f7d; font-size:11px; font-style:normal; font-weight:900; }
+.challenge-form-heading strong,.challenge-form-heading small { display:block; }
+.challenge-form-heading strong { color:#173e49; font-size:12px; }
+.challenge-form-heading small { margin-top:1px; color:#8a816b; font-size:9px; }
+.challenge-form-top { display:grid; grid-template-columns:minmax(0,1fr) 155px; gap:10px; }
+.challenge-dialog .engagement-form label { color:#3e5960; font-size:10px; }
+.challenge-dialog .engagement-form input,.challenge-dialog .engagement-form textarea { margin-top:5px; padding:9px 10px; border-color:#d3c397; border-radius:9px; font-size:12px; }
+.challenge-dialog .engagement-form textarea { min-height:66px; max-height:66px; resize:none; }
+.challenge-dialog .engagement-coin-input { min-height:35px; margin-top:5px; border-color:#d3c397; border-radius:9px; }
+.challenge-dialog .engagement-coin-input img { width:23px; height:23px; }
+.challenge-dialog .engagement-coin-input span { font-size:9px; }
+.challenge-dialog .engagement-form fieldset { min-height:0; margin:0; display:flex; flex-direction:column; }
+.challenge-dialog .engagement-form legend { margin-bottom:7px; }
+.challenge-dialog .engagement-form legend > span { display:flex; align-items:center; gap:8px; }
+.challenge-dialog .engagement-form legend b { color:#173e49; font-size:11px; }
+.challenge-dialog .engagement-form legend button { padding:5px 8px; border:1px solid #bed7ce; border-radius:8px; background:#edf8f4; font-size:10px; }
+.challenge-dialog .challenge-students { flex:1; min-height:88px; max-height:126px; gap:6px; padding:1px 3px 1px 1px; }
+.challenge-dialog .challenge-student-option > span { min-height:38px; padding:4px 7px; border-radius:9px; }
+.challenge-dialog .challenge-student-avatar { width:28px; height:28px; }
+.challenge-dialog .challenge-student-option b { font-size:10px; }
+.challenge-dialog .challenge-student-option i { width:17px; height:17px; font-size:10px; }
+.challenge-dialog .engagement-primary { min-height:46px; margin-top:auto; align-items:center; padding:9px 14px; border:1px solid rgba(255,221,132,.3); border-radius:11px; background:linear-gradient(135deg,#0b8d89,#07616b); box-shadow:0 9px 20px rgba(7,93,103,.22),inset 0 1px rgba(255,255,255,.18); font-size:12px; letter-spacing:.02em; }
+.challenge-dialog .engagement-primary .challenge-submit-icon { font-size:17px; }
+.challenge-dialog .engagement-primary b { margin-left:auto; font-size:17px; }
+.challenge-dialog .engagement-list-panel { min-height:0; background:radial-gradient(circle at 50% 55%,rgba(255,255,255,.7),transparent 44%),linear-gradient(155deg,#f6eed9,#eee3c7); }
+.challenge-dialog .engagement-list-heading { min-height:72px; padding:13px 18px 11px; border-bottom-color:#d8c99e; background:rgba(255,250,238,.5); }
+.challenge-dialog .engagement-list-heading small { color:#a27920; font-size:8px; font-weight:900; letter-spacing:.15em; }
+.challenge-dialog .engagement-list-heading h3 { margin:2px 0; font-size:17px; }
+.challenge-dialog .engagement-list-heading p { font-size:9px; }
+.challenge-dialog .engagement-list-heading > b { min-width:27px; height:27px; font-size:11px; box-shadow:0 4px 10px rgba(11,123,124,.2); }
+.challenge-dialog .engagement-list { grid-template-columns:1fr; align-content:start; padding:12px 14px 18px; gap:9px; }
+.challenge-dialog .engagement-item { padding:12px; border-radius:12px; }
+.challenge-dialog .engagement-item h4 { margin:8px 0 4px; font-size:13px; }
+.challenge-dialog .engagement-item p { min-height:0; margin-bottom:7px; font-size:10px; }
+.challenge-dialog .engagement-item small { font-size:9px; }
+.challenge-dialog .engagement-item button { margin-top:7px; padding:7px; }
+.challenge-dialog .challenge-empty { min-height:100%; align-content:center; gap:6px; padding:20px; }
+.challenge-empty-compass { position:relative; width:82px; height:82px; display:grid; place-items:center; margin-bottom:8px; border:1px solid rgba(22,126,126,.25); border-radius:50%; color:#0e7e7b; background:rgba(255,255,255,.5); box-shadow:0 0 0 9px rgba(21,126,126,.04),0 0 0 10px rgba(21,126,126,.1); }
+.challenge-empty-compass:before,.challenge-empty-compass:after { content:''; position:absolute; background:#c7ae70; opacity:.55; }
+.challenge-empty-compass:before { width:116px; height:1px; }
+.challenge-empty-compass:after { width:1px; height:116px; }
+.challenge-empty-compass svg { position:relative; z-index:1; width:42px; fill:none; stroke:currentColor; stroke-width:1.35; stroke-linecap:round; stroke-linejoin:round; }
+.challenge-dialog .challenge-empty > small { color:#aa812a; font-size:8px; font-weight:900; letter-spacing:.18em; }
+.challenge-dialog .challenge-empty > strong { color:#173e49; font:700 18px Georgia,serif; }
+.challenge-dialog .challenge-empty > p { color:#8b826c; font-size:10px; line-height:1.5; }
+.challenge-dialog .challenge-empty > i { width:58px; height:1px; margin-top:8px; background:linear-gradient(90deg,transparent,#c59d42,transparent); }
+
+@media (max-width: 760px) {
+  .challenge-dialog { width:100%; height:100dvh; min-height:100dvh; max-height:100dvh; border-radius:0; }
+  .challenge-dialog .engagement-header { min-height:96px; padding:15px 58px 14px 15px; }
+  .challenge-dialog .engagement-header:after { display:none; }
+  .challenge-dialog .engagement-header h2 { font-size:20px; }
+  .challenge-dialog .engagement-layout { height:calc(100dvh - 96px); max-height:none; overflow-y:auto; }
+  .challenge-dialog .engagement-form { padding:14px; gap:11px; overflow:visible; }
+  .challenge-templates { grid-template-columns:1fr; gap:7px; }
+  .challenge-templates > div:first-child { display:flex; align-items:baseline; gap:7px; }
+  .challenge-form-top { grid-template-columns:1fr; }
+  .challenge-dialog .engagement-form textarea { min-height:88px; max-height:88px; }
+  .challenge-dialog .challenge-students { max-height:190px; }
+  .challenge-dialog .engagement-list-panel { min-height:340px; }
+  .challenge-dialog .engagement-primary { position:sticky; bottom:10px; z-index:2; }
+}
