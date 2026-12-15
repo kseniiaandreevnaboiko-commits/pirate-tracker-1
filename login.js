@@ -30,7 +30,7 @@
     <main class="lr-center">
       <header class="lr-header"><img class="lr-compass" src="компас.webp" alt=""><h1>Трекер прогресса</h1><div class="lr-title-rule"><i></i>${anchor}<i></i></div><p>Индивидуальный трекер по финансовой грамотности</p><div class="lr-motto"><i></i><strong>Собирай финкоины, повышай ранг!</strong><i></i></div></header>
       <div class="lr-cards" id="login-cards">
-        <article class="lr-card lr-teacher"><div class="lr-card-picture"><img src="login-teacher-scene-v2.webp" alt="Книги, карты и перо"></div><div class="lr-card-emblem">${cap}</div><div class="lr-card-body"><h2>Панель учителя</h2><p>Управление классом, начисление<br>монет, награды и аналитика</p></div><button class="lr-enter" id="lr-teacher-enter" type="button"><span>Войти как учитель</span>${arrow}</button></article>
+        <article class="lr-card lr-teacher"><div class="lr-card-picture"><img src="login-teacher-scene-v2.webp" alt="Книги, карты и перо"></div><div class="lr-card-emblem">${cap}</div><div class="lr-card-body"><h2>Панель учителя</h2><p>Управление классом, начисление<br>монет, награды и аналитика</p></div><button class="lr-enter" id="lr-teacher-enter" type="button"><span>Войти как учитель</span>${arrow}</button><button class="lr-demo-entry" id="lr-demo-enter" type="button"><span aria-hidden="true">⚓</span><strong>Гостевой вход</strong><small>Демо без пароля</small>${arrow}</button></article>
         <article class="lr-card lr-student"><div class="lr-card-picture"><img src="login-student-scene-v2.webp" alt="Карта и сундук с золотом"></div><div class="lr-card-emblem">${sabres}</div><div class="lr-card-body"><h2>Панель ученика</h2><p>Мой прогресс, магазин наград,<br>лидерборд и достижения</p></div><button class="lr-enter" id="lr-student-enter" type="button"><span>Войти как ученик</span>${arrow}</button></article>
       </div>
       <section id="teacher-pin-page" class="pin-page pin-teacher-page" aria-label="Вход учителя"><div class="pin-dialog pin-teacher-dialog"><div class="pin-emblem">${cap}</div><h2 id="teacher-pin-title">Вход учителя</h2><p id="teacher-pin-copy">Введите PIN-код</p>${pinSlots('teacher')}<p class="pin-message" id="teacher-pin-message" role="alert"></p>${keypad('teacher')}<button class="pin-submit" id="teacher-pin-submit" type="button"><span>Войти</span>${arrow}</button><button class="pin-home" type="button" data-login-home>←&nbsp; На главную</button></div></section>
@@ -45,6 +45,14 @@
   const cards = view.querySelector('#login-cards');
   const state = { route: 'home', teacherPin: '', teacherSetupFirst: '', studentPin: '', classId: '', studentId: '', page: 0, busy: false, timer: null };
   const play = name => window.PirateSound?.play(name);
+  view.querySelector('#lr-demo-enter').addEventListener('click', () => {
+    play('click');
+    const url = new URL(location.href);
+    url.searchParams.set('demo', '1');
+    url.searchParams.delete('invite');
+    url.hash = '#/teacher';
+    location.assign(url.toString());
+  });
 
   if (window.PIRATE_SECURE_MODE) {
     try {

@@ -1264,7 +1264,7 @@ body {
 </style>
 <link rel="stylesheet" href="redesign.css?v=20260929">
 <link rel="stylesheet" href="teacher.css?v=20261015">
-<link rel="stylesheet" href="login.css?v=20261016">
+<link rel="stylesheet" href="login.css?v=20261216">
 <link rel="stylesheet" href="pin-login.css?v=20261016-2">
 <link rel="stylesheet" href="student-modal.css?v=20260929">
 <link rel="stylesheet" href="reward-modal.css?v=20260929">
@@ -1632,14 +1632,18 @@ body {
 <link rel="stylesheet" href="secure-auth.css?v=20261016-panel2">
 <script src="firebase-config.js?v=20261016-emulatorfix1"></script>
 <script>
-window.PIRATE_SECURE_MODE = true;
+window.PIRATE_DEMO_MODE = new URLSearchParams(location.search).get('demo') === '1';
+window.PIRATE_SECURE_MODE = !window.PIRATE_DEMO_MODE;
 window.PIRATE_AUTH_TEST_MODE = ['localhost', '127.0.0.1'].includes(location.hostname)
   && new URLSearchParams(location.search).get('emulator') === '1';
-window.secureAuthReady = import('./secure-auth.js?v=20261016-panel3');
+window.secureAuthReady = window.PIRATE_SECURE_MODE
+  ? import('./secure-auth.js?v=20261016-panel3')
+  : Promise.resolve(null);
 </script>
 <script src="pin-auth.js?v=20261015"></script>
 <script src="economy.js?v=20261015"></script>
 <script src="achievements.js?v=20261015-2"></script>
+<script src="demo-data.js?v=20261216"></script>
 <script>
 const AVATARS = ['\u{1F3F4}\u200D\u2620\uFE0F', '\u26F5', '\u{1F6A2}', '\u{1F6F6}', '\u{1F99C}', '\u{1F419}', '\u{1F988}', '\u{1F420}', '\u{1F30A}', '\u{1F5E1}\uFE0F'];
 const STUDENT_AVATARS = [
@@ -1688,6 +1692,14 @@ function migrateAssetPaths(value) {
 }
 
 function loadData() {
+  if (window.PIRATE_DEMO_MODE) {
+    appData = window.PirateDemoData.create();
+    window.PirateEconomy.migrateData(appData);
+    window.PirateAchievements.reconcileData(appData);
+    window.PinAuth?.createSession('teacher');
+    document.body.classList.add('demo-mode');
+    return;
+  }
   if (window.PIRATE_SECURE_MODE) {
     appData = { classes: [], currentClassId: null, currentUser: null };
     return;
@@ -1709,7 +1721,7 @@ function exportPersistentData() {
 }
 
 function saveData() {
-  if (window.PIRATE_SECURE_MODE) return;
+  if (window.PIRATE_SECURE_MODE || window.PIRATE_DEMO_MODE) return;
   const persistentData = exportPersistentData();
   localStorage.setItem('pirateTracker', JSON.stringify(persistentData));
   window.PirateCloud?.save(persistentData);
@@ -1817,6 +1829,14 @@ function loginAsStudent(authenticated = false, classId = '', studentId = '') {
 }
 
 function logout() {
+  if (window.PIRATE_DEMO_MODE) {
+    window.PinAuth?.clearSession();
+    const url = new URL(location.href);
+    url.searchParams.delete('demo');
+    url.hash = '#/';
+    location.replace(url.toString());
+    return;
+  }
   if (window.PIRATE_SECURE_MODE && window.SecureAuth) {
     window.SecureAuth.logout();
     return;
@@ -3059,11 +3079,11 @@ init();
 </script>
 <script src="sound.js?v=20260929"></script>
 <script src="teacher.js?v=20261015"></script>
-<script src="login.js?v=20260929"></script>
+<script src="login.js?v=20261216"></script>
 <script src="student-dashboard.js?v=20261016"></script>
 <script src="achievement-cabin.js?v=20261015-2"></script>
 <script type="module">
-  if (!window.PIRATE_SECURE_MODE) {
+  if (!window.PIRATE_SECURE_MODE && !window.PIRATE_DEMO_MODE) {
     const connectCloud = () => import('./firebase-sync.js?v=20260929');
     if ('requestIdleCallback' in window) requestIdleCallback(connectCloud, { timeout: 1500 });
     else setTimeout(connectCloud, 750);
