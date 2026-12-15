@@ -324,6 +324,54 @@ test('a bound pupil can create only a pending purchase request for self', { skip
   await assertFails(setDoc(doc(db, 'classes', 'class-1', 'purchaseRequests', 'request-3'), { ...valid, requestId: 'request-3', status: 'approved' }));
 });
 
+test('pupil can answer own challenge while only teacher can complete it', { skip: !emulatorAvailable }, async () => {
+  await seedBase({ bound: true });
+  await environment.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'studentBindings', 'student-old'), {
+      teacherUid: 'teacher-1', classId: 'class-1', studentId: 'student-1', inviteId: 'used'
+    });
+  });
+  const teacherDb = environment.authenticatedContext('teacher-1').firestore();
+  const pupilDb = environment.authenticatedContext('student-old', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+  const outsiderDb = environment.authenticatedContext('outsider', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+  const challenge = {
+    teacherUid: 'teacher-1', classId: 'class-1', challengeId: 'challenge-1', groupId: 'group-1', studentId: 'student-1',
+    title: 'Копилка', description: 'Составить личный план накоплений', reward: 15, status: 'pending',
+    createdAt: new Date(), respondedAt: null, completedAt: null, cancelledAt: null
+  };
+  await assertSucceeds(setDoc(doc(teacherDb, 'classes', 'class-1', 'challenges', 'challenge-1'), challenge));
+  await assertSucceeds(getDoc(doc(pupilDb, 'classes', 'class-1', 'challenges', 'challenge-1')));
+  await assertFails(getDoc(doc(outsiderDb, 'classes', 'class-1', 'challenges', 'challenge-1')));
+  await assertFails(updateDoc(doc(pupilDb, 'classes', 'class-1', 'challenges', 'challenge-1'), { status: 'completed', completedAt: new Date() }));
+  await assertSucceeds(updateDoc(doc(pupilDb, 'classes', 'class-1', 'challenges', 'challenge-1'), { status: 'accepted', respondedAt: new Date() }));
+  await assertSucceeds(updateDoc(doc(teacherDb, 'classes', 'class-1', 'challenges', 'challenge-1'), { status: 'completed', completedAt: new Date(), completedBy: 'teacher-1' }));
+});
+
+test('pupil can submit own reward idea and only teacher can decide it', { skip: !emulatorAvailable }, async () => {
+  await seedBase({ bound: true });
+  await environment.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'studentBindings', 'student-old'), {
+      teacherUid: 'teacher-1', classId: 'class-1', studentId: 'student-1', inviteId: 'used'
+    });
+  });
+  const teacherDb = environment.authenticatedContext('teacher-1').firestore();
+  const pupilDb = environment.authenticatedContext('student-old', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+  const otherTeacherDb = environment.authenticatedContext('teacher-2').firestore();
+  const suggestion = {
+    teacherUid: 'teacher-1', classId: 'class-1', suggestionId: 'suggestion-1', studentId: 'student-1',
+    title: 'Выбрать музыку', description: 'Одна песня на перемене', status: 'pending', createdBy: 'student-old',
+    createdAt: new Date(), processedAt: null, processedBy: null, finalRewardId: null, rejectionReason: null
+  };
+  const ref = doc(pupilDb, 'classes', 'class-1', 'rewardSuggestions', 'suggestion-1');
+  await assertSucceeds(setDoc(ref, suggestion));
+  await assertFails(setDoc(doc(pupilDb, 'classes', 'class-1', 'rewardSuggestions', 'suggestion-forged'), { ...suggestion, suggestionId: 'suggestion-forged', studentId: 'student-2' }));
+  await assertFails(updateDoc(ref, { status: 'approved', processedAt: new Date(), processedBy: 'student-old', finalRewardId: 'reward-1' }));
+  await assertFails(getDoc(doc(otherTeacherDb, 'classes', 'class-1', 'rewardSuggestions', 'suggestion-1')));
+  await assertSucceeds(updateDoc(doc(teacherDb, 'classes', 'class-1', 'rewardSuggestions', 'suggestion-1'), {
+    status: 'approved', processedAt: new Date(), processedBy: 'teacher-1', finalRewardId: 'reward-1', rejectionReason: null
+  }));
+});
+
 test('a pupil can query own requests but not another pupil requests', { skip: !emulatorAvailable }, async () => {
   await seedBase({ bound: true });
   await environment.withSecurityRulesDisabled(async context => {

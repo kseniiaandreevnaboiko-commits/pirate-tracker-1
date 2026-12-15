@@ -93,6 +93,179 @@ function autoEligible(balance, lifetimeEarned, purchaseCount) {
     : purchaseCount >= item.threshold);
 }
 
+function requireStudentSession(classId, studentId) {
+  if (!activeSession || activeSession.role !== 'student' || !auth.currentUser
+    || activeSession.classId !== classId || activeSession.studentId !== studentId) {
+    throw new Error('Вызов недоступен этому ученику.');
+  }
+  return auth.currentUser;
+}
+
+async function createChallenges(classId, input) {
+  const user = requireTeacher();
+  const title = String(input.title || '').trim();
+  const description = String(input.description || '').trim();
+  const reward = int(input.reward);
+  const studentIds = [...new Set((input.studentIds || []).map(String).filter(Boolean))];
+  if (!title || title.length > 80) throw new Error('Название вызова должно содержать от 1 до 80 символов.');
+  if (!description || description.length > 500) throw new Error('Описание вызова должно содержать от 1 до 500 символов.');
+  if (!Number.isSafeInteger(reward) || reward < 0 || reward > 100) throw new Error('Награда должна быть целым числом от 0 до 100.');
+  if (!studentIds.length || studentIds.length > 100) throw new Error('Выберите от 1 до 100 учеников.');
+  const snapshots = await Promise.all(studentIds.map(studentId => fs.getDoc(studentRef(classId, studentId))));
+  if (snapshots.some(snapshot => !snapshot.exists() || snapshot.data().active === false)) throw new Error('Один из выбранных учеников недоступен.');
+  const groupId = id('challenge_group');
+  const batch = fs.writeBatch(db);
+  const challengeIds = studentIds.map(studentId => {
+    const challengeId = id('challenge');
+    batch.set(subRef(classId, 'challenges', challengeId), {
+      teacherUid: user.uid, classId, challengeId, groupId, studentId,
+      title, description, reward, status: 'pending',
+      createdAt: fs.serverTimestamp(), respondedAt: null, completedAt: null, cancelledAt: null
+    });
+    return challengeId;
+  });
+  await batch.commit();
+  await refresh();
+  return { groupId, challengeIds };
+}
+
+async function respondChallenge(classId, challengeId, response) {
+  if (!['accepted', 'declined'].includes(response)) throw new Error('Неизвестный ответ на вызов.');
+  const challengeRef = subRef(classId, 'challenges', challengeId);
+  const result = await fs.runTransaction(db, async transaction => {
+    const snapshot = await transaction.get(challengeRef);
+    if (!snapshot.exists()) throw new Error('Вызов не найден.');
+    const challenge = snapshot.data();
+    requireStudentSession(classId, challenge.studentId);
+    if (challenge.status !== 'pending') return { duplicate: true, status: challenge.status };
+    transaction.update(challengeRef, { status: response, respondedAt: fs.serverTimestamp() });
+    return { duplicate: false, status: response };
+  });
+  await refresh();
+  return result;
+}
+
+async function completeChallenge(classId, challengeId) {
+  const user = requireTeacher();
+  const challengeRef = subRef(classId, 'challenges', challengeId);
+  const challengeSnapshot = await fs.getDoc(challengeRef);
+  if (!challengeSnapshot.exists()) throw new Error('Вызов не найден.');
+  const challengeData = challengeSnapshot.data();
+  const profileRef = studentRef(classId, challengeData.studentId);
+  const operationId = `challenge_reward_${challengeId}`;
+  const operationRef = subRef(classId, 'transactions', operationId);
+  const awardRefs = AUTO_DEFINITIONS.map(item => subRef(classId, 'studentAchievements', `auto_${challengeData.studentId}_${item.id}`));
+  const result = await fs.runTransaction(db, async transaction => {
+    const [challenge, profile, operation, ...awardSnapshots] = await Promise.all([
+      transaction.get(challengeRef), transaction.get(profileRef), transaction.get(operationRef), ...awardRefs.map(ref => transaction.get(ref))
+    ]);
+    if (!challenge.exists() || !profile.exists()) throw new Error('Вызов или ученик не найден.');
+    const data = challenge.data();
+    if (data.status === 'completed') return { duplicate: true };
+    if (data.status !== 'accepted') throw new Error('Сначала ученик должен принять вызов.');
+    const reward = Math.max(0, int(data.reward) || 0);
+    const profileData = profile.data();
+    const balance = Number(profileData.balance || 0) + reward;
+    const lifetimeEarned = Number(profileData.lifetimeEarned || 0) + reward;
+    transaction.update(challengeRef, { status: 'completed', completedAt: fs.serverTimestamp(), completedBy: user.uid });
+    if (reward > 0 && !operation.exists()) {
+      transaction.update(profileRef, { balance, lifetimeEarned, updatedAt: fs.serverTimestamp() });
+      transaction.set(operationRef, transactionData(data.studentId, classId, profileData.seasonId, {
+        balanceDelta: reward, lifetimeDelta: reward, category: 'challenge_reward',
+        description: `Вызов выполнен: ${data.title}`, operationId
+      }));
+      autoEligible(balance, lifetimeEarned, Number(profileData.purchaseCount || 0)).forEach(definition => {
+        const index = AUTO_DEFINITIONS.findIndex(item => item.id === definition.id);
+        if (!awardSnapshots[index].exists()) transaction.set(awardRefs[index], {
+          teacherUid: profileData.teacherUid, classId, studentId: data.studentId,
+          achievementId: definition.id, type: 'automatic', seasonId: profileData.seasonId || null,
+          awardedAt: fs.serverTimestamp(), fincoins: 0
+        });
+      });
+      transaction.set(subRef(classId, 'leaderboard', data.studentId), leaderboardData(data.studentId, { ...profileData, balance, lifetimeEarned }));
+    }
+    return { duplicate: false, reward };
+  });
+  await refresh();
+  return result;
+}
+
+async function cancelChallenge(classId, challengeId) {
+  requireTeacher();
+  const challengeRef = subRef(classId, 'challenges', challengeId);
+  const snapshot = await fs.getDoc(challengeRef);
+  if (!snapshot.exists()) throw new Error('Вызов не найден.');
+  if (!['pending', 'accepted'].includes(snapshot.data().status)) throw new Error('Этот вызов уже закрыт.');
+  await fs.updateDoc(challengeRef, { status: 'cancelled', cancelledAt: fs.serverTimestamp() });
+  await refresh();
+}
+
+async function createRewardSuggestion(classId, studentId, input) {
+  const user = requireStudentSession(classId, studentId);
+  const title = String(input.title || '').trim();
+  const description = String(input.description || '').trim();
+  if (!title || title.length > 80) throw new Error('Название награды должно содержать от 1 до 80 символов.');
+  if (!description || description.length > 500) throw new Error('Опишите идею награды — не более 500 символов.');
+  const classSnapshot = await fs.getDoc(classRef(classId));
+  if (!classSnapshot.exists()) throw new Error('Класс не найден.');
+  const suggestionId = id('reward_suggestion');
+  await fs.setDoc(subRef(classId, 'rewardSuggestions', suggestionId), {
+    teacherUid: classSnapshot.data().teacherUid, classId, suggestionId, studentId,
+    title, description, status: 'pending', createdBy: user.uid,
+    createdAt: fs.serverTimestamp(), processedAt: null, processedBy: null,
+    finalRewardId: null, rejectionReason: null
+  });
+  await refresh();
+  return suggestionId;
+}
+
+async function approveRewardSuggestion(classId, suggestionId, input) {
+  const user = requireTeacher();
+  const price = int(input.price);
+  const limit = int(input.limit || 0);
+  const category = String(input.category || '🎁 Призы').trim();
+  if (!Number.isSafeInteger(price) || price <= 0 || price > 100000) throw new Error('Укажите цену награды от 1 до 100 000 финкоинов.');
+  if (!Number.isSafeInteger(limit) || limit < 0 || limit > 10000) throw new Error('Лимит должен быть целым неотрицательным числом.');
+  if (!['🍬 Вкусняшки', '📚 Учёба', '🎁 Призы', '⭐ Привилегии'].includes(category)) throw new Error('Неизвестная категория награды.');
+  const suggestionRef = subRef(classId, 'rewardSuggestions', suggestionId);
+  const result = await fs.runTransaction(db, async transaction => {
+    const snapshot = await transaction.get(suggestionRef);
+    if (!snapshot.exists()) throw new Error('Заявка на награду не найдена.');
+    const suggestion = snapshot.data();
+    if (suggestion.status === 'approved') return { duplicate: true, rewardId: suggestion.finalRewardId };
+    if (suggestion.status !== 'pending') throw new Error('Заявка уже обработана.');
+    const rewardId = id('reward');
+    transaction.set(subRef(classId, 'rewards', rewardId), {
+      teacherUid: user.uid, classId, rewardId, legacyId: null,
+      name: suggestion.title, category, price, limit, image: input.image || null,
+      active: true, suggestedByStudentId: suggestion.studentId,
+      createdAt: fs.serverTimestamp(), updatedAt: fs.serverTimestamp()
+    });
+    transaction.update(suggestionRef, {
+      status: 'approved', processedAt: fs.serverTimestamp(), processedBy: user.uid,
+      finalRewardId: rewardId, rejectionReason: null
+    });
+    return { duplicate: false, rewardId };
+  });
+  await refresh();
+  return result;
+}
+
+async function rejectRewardSuggestion(classId, suggestionId, reason = '') {
+  const user = requireTeacher();
+  const rejectionReason = String(reason || '').trim();
+  if (rejectionReason.length > 300) throw new Error('Комментарий слишком длинный.');
+  const suggestionRef = subRef(classId, 'rewardSuggestions', suggestionId);
+  const snapshot = await fs.getDoc(suggestionRef);
+  if (!snapshot.exists()) throw new Error('Заявка на награду не найдена.');
+  if (snapshot.data().status !== 'pending') throw new Error('Заявка уже обработана.');
+  await fs.updateDoc(suggestionRef, {
+    status: 'rejected', processedAt: fs.serverTimestamp(), processedBy: user.uid,
+    finalRewardId: null, rejectionReason: rejectionReason || null
+  });
+  await refresh();
+}
+
 async function applyTeacherTransaction(input) {
   requireTeacher();
   const balanceDelta = int(input.balanceDelta);
@@ -470,21 +643,40 @@ function convertTimestamp(value) {
   return value;
 }
 
+function normalizeChallenge(snapshot) {
+  const data = snapshot.data();
+  return {
+    id: snapshot.id, ...data,
+    createdAt: convertTimestamp(data.createdAt), respondedAt: convertTimestamp(data.respondedAt),
+    completedAt: convertTimestamp(data.completedAt), cancelledAt: convertTimestamp(data.cancelledAt)
+  };
+}
+
+function normalizeRewardSuggestion(snapshot) {
+  const data = snapshot.data();
+  return {
+    id: snapshot.id, ...data,
+    createdAt: convertTimestamp(data.createdAt), processedAt: convertTimestamp(data.processedAt)
+  };
+}
+
 function normalizeStudent(snapshot, awards = []) {
   const data = snapshot.data();
-  const autoIds = awards.filter(item => item.type === 'automatic').map(item => item.achievementId);
-  const manualAwards = awards.filter(item => item.type === 'manual').map(item => ({
+  const normalizedAwards = awards.map(item => ({
     id: item.id, achievementId: item.achievementId, awardedAt: convertTimestamp(item.awardedAt),
+    type: item.type,
     titleSnapshot: item.titleSnapshot, descriptionSnapshot: item.descriptionSnapshot,
     iconIdSnapshot: item.iconIdSnapshot, iconPathSnapshot: item.iconPathSnapshot,
-    raritySnapshot: item.raritySnapshot, fincoinsSnapshot: item.fincoinsSnapshot,
+    raritySnapshot: item.raritySnapshot, fincoinsSnapshot: item.fincoinsSnapshot ?? item.fincoins,
     teacherComment: item.teacherComment
   }));
+  const autoIds = normalizedAwards.filter(item => item.type === 'automatic').map(item => item.achievementId);
+  const manualAwards = normalizedAwards.filter(item => item.type === 'manual');
   return {
     id: snapshot.id, name: data.displayName, flag: data.avatarSrc, avatarId: data.avatarId,
     avatarSrc: data.avatarSrc, balance: Number(data.balance || 0), fincoins_balance: Number(data.balance || 0),
     lifetimeEarned: Number(data.lifetimeEarned || 0), achievements: [...autoIds, ...manualAwards.map(item => `manual_${item.achievementId}`)],
-    awardedAchievements: manualAwards, seasonId: data.seasonId, ownerUid: data.ownerUid,
+    awardedAchievements: manualAwards, achievementAwards: normalizedAwards, seasonId: data.seasonId, ownerUid: data.ownerUid,
     purchaseCount: Number(data.purchaseCount || 0), active: data.active !== false,
     pinAuth: data.authMode === 'pin-password' ? { securePin: true } : { secureInvite: true }
   };
@@ -493,10 +685,10 @@ function normalizeStudent(snapshot, awards = []) {
 async function loadClass(classSnapshot, teacherMode, ownStudentId = null) {
   const classId = classSnapshot.id;
   const collections = teacherMode
-    ? await Promise.all(['students', 'transactions', 'rewards', 'purchaseRequests', 'achievementDefinitions', 'studentAchievements', 'seasons', 'leaderboard'].map(name => fs.getDocs(fs.collection(db, 'classes', classId, name))))
+    ? await Promise.all(['students', 'transactions', 'rewards', 'purchaseRequests', 'achievementDefinitions', 'studentAchievements', 'seasons', 'leaderboard', 'challenges', 'rewardSuggestions'].map(name => fs.getDocs(fs.collection(db, 'classes', classId, name))))
     : null;
   if (teacherMode) {
-    const [students, transactions, rewards, requests, definitions, awards, seasons] = collections;
+    const [students, transactions, rewards, requests, definitions, awards, seasons, , challenges, rewardSuggestions] = collections;
     const awardData = awards.docs.map(item => ({ id: item.id, ...item.data() }));
     const normalizedStudents = students.docs.filter(item => item.data().active !== false).map(item => normalizeStudent(item, awardData.filter(award => award.studentId === item.id)));
     const achievementDefinitions = definitions.docs.map(item => ({ id: item.id, ...item.data(), awarded_to: awardData.filter(a => a.type === 'manual' && a.achievementId === item.id).map(a => a.studentId) }));
@@ -505,18 +697,21 @@ async function loadClass(classSnapshot, teacherMode, ownStudentId = null) {
       transactions: transactions.docs.map(item => ({ id: item.id, ...item.data(), timestamp: convertTimestamp(item.data().createdAt) || item.data().timestamp })),
       rewards: rewards.docs.filter(item => item.data().active !== false).map(item => ({ id: item.id, ...item.data() })),
       requests: requests.docs.map(item => ({ id: item.id, ...item.data(), createdAt: convertTimestamp(item.data().createdAt), processedAt: convertTimestamp(item.data().processedAt) })),
-      achievements: achievementDefinitions,
+      achievements: achievementDefinitions, challenges: challenges.docs.map(normalizeChallenge),
+      rewardSuggestions: rewardSuggestions.docs.map(normalizeRewardSuggestion),
       seasons: seasons.docs.map(item => ({ id: item.id, ...item.data(), startedAt: convertTimestamp(item.data().startedAt), endedAt: convertTimestamp(item.data().endedAt) }))
     };
   }
-  const [profileSnapshot, awardsSnapshot, rewardsSnapshot, requestsSnapshot, transactionsSnapshot, definitionsSnapshot, leaderboardSnapshot] = await Promise.all([
+  const [profileSnapshot, awardsSnapshot, rewardsSnapshot, requestsSnapshot, transactionsSnapshot, definitionsSnapshot, leaderboardSnapshot, challengesSnapshot, rewardSuggestionsSnapshot] = await Promise.all([
     fs.getDoc(studentRef(classId, ownStudentId)),
     fs.getDocs(fs.query(fs.collection(db, 'classes', classId, 'studentAchievements'), fs.where('studentId', '==', ownStudentId))),
     fs.getDocs(fs.query(fs.collection(db, 'classes', classId, 'rewards'), fs.where('active', '==', true))),
     fs.getDocs(fs.query(fs.collection(db, 'classes', classId, 'purchaseRequests'), fs.where('studentId', '==', ownStudentId))),
     fs.getDocs(fs.query(fs.collection(db, 'classes', classId, 'transactions'), fs.where('studentId', '==', ownStudentId))),
     fs.getDocs(fs.query(fs.collection(db, 'classes', classId, 'achievementDefinitions'), fs.where('active', '==', true))),
-    fs.getDocs(fs.collection(db, 'classes', classId, 'leaderboard'))
+    fs.getDocs(fs.collection(db, 'classes', classId, 'leaderboard')),
+    fs.getDocs(fs.query(fs.collection(db, 'classes', classId, 'challenges'), fs.where('studentId', '==', ownStudentId))),
+    fs.getDocs(fs.query(fs.collection(db, 'classes', classId, 'rewardSuggestions'), fs.where('studentId', '==', ownStudentId)))
   ]);
   if (!profileSnapshot.exists()) throw new Error('Профиль ученика не найден.');
   const awards = awardsSnapshot.docs.map(item => ({ id: item.id, ...item.data() }));
@@ -531,7 +726,9 @@ async function loadClass(classSnapshot, teacherMode, ownStudentId = null) {
     transactions: transactionsSnapshot.docs.map(item => ({ id: item.id, ...item.data(), timestamp: convertTimestamp(item.data().createdAt) || item.data().timestamp })),
     rewards: rewardsSnapshot.docs.map(item => ({ id: item.id, ...item.data() })),
     requests: requestsSnapshot.docs.map(item => ({ id: item.id, ...item.data(), createdAt: convertTimestamp(item.data().createdAt), processedAt: convertTimestamp(item.data().processedAt) })),
-    achievements: definitionsSnapshot.docs.map(item => ({ id: item.id, ...item.data() })), seasons: []
+    achievements: definitionsSnapshot.docs.map(item => ({ id: item.id, ...item.data() })),
+    challenges: challengesSnapshot.docs.map(normalizeChallenge),
+    rewardSuggestions: rewardSuggestionsSnapshot.docs.map(normalizeRewardSuggestion), seasons: []
   };
 }
 
@@ -561,7 +758,7 @@ async function wireTeacherCollections(generation = realtimeGeneration) {
   const classesQuery = fs.query(fs.collection(db, 'classes'), fs.where('teacherUid', '==', activeSession.uid));
   const classesSnapshot = await fs.getDocs(classesQuery);
   if (generation !== realtimeGeneration || !activeSession) return;
-  classesSnapshot.docs.forEach(item => ['students', 'transactions', 'rewards', 'purchaseRequests', 'achievementDefinitions', 'studentAchievements', 'seasons', 'leaderboard'].forEach(name => listen(`${item.id}:${name}`, fs.collection(db, 'classes', item.id, name))));
+  classesSnapshot.docs.forEach(item => ['students', 'transactions', 'rewards', 'purchaseRequests', 'achievementDefinitions', 'studentAchievements', 'seasons', 'leaderboard', 'challenges', 'rewardSuggestions'].forEach(name => listen(`${item.id}:${name}`, fs.collection(db, 'classes', item.id, name))));
 }
 
 function scheduleRefresh() {
@@ -619,6 +816,8 @@ async function startRealtime(session, options = {}) {
       listen('requests', fs.query(fs.collection(db, 'classes', binding.classId, 'purchaseRequests'), fs.where('studentId', '==', binding.studentId)));
       listen('transactions', fs.query(fs.collection(db, 'classes', binding.classId, 'transactions'), fs.where('studentId', '==', binding.studentId)));
       listen('awards', fs.query(fs.collection(db, 'classes', binding.classId, 'studentAchievements'), fs.where('studentId', '==', binding.studentId)));
+      listen('challenges', fs.query(fs.collection(db, 'classes', binding.classId, 'challenges'), fs.where('studentId', '==', binding.studentId)));
+      listen('rewardSuggestions', fs.query(fs.collection(db, 'classes', binding.classId, 'rewardSuggestions'), fs.where('studentId', '==', binding.studentId)));
       listen('leaderboard', fs.collection(db, 'classes', binding.classId, 'leaderboard'));
     }
   }
@@ -644,7 +843,9 @@ export function configure(options) {
 const api = {
   applyTeacherTransaction, applyTeacherTransactionsBulk, approvePurchase, archiveStudent, awardManualAchievement,
   awardManualAchievementBulk, createClass, createPurchaseRequest, createStudent, createStudentWithInvite,
-  hideReward, refresh, rejectPurchase, saveManualAchievement, saveReward, saveTeacherProfile,
+  approveRewardSuggestion, cancelChallenge, completeChallenge, createChallenges, createRewardSuggestion,
+  hideReward, refresh, rejectPurchase, rejectRewardSuggestion, respondChallenge,
+  saveManualAchievement, saveReward, saveTeacherProfile,
   startNewSeason, startRealtime, stopRealtime
 };
 

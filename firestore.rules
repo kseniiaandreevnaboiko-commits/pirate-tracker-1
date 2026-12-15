@@ -65,6 +65,67 @@ service cloud.firestore {
         allow update: if ownsClass(classId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','processedAt','processedBy']) && resource.data.status == 'pending' && request.resource.data.status in ['approved','rejected'];
         allow delete: if false;
       }
+      match /challenges/{challengeId} {
+        allow get, list: if ownsClass(classId) || ownStudent(classId, resource.data.studentId);
+        allow create: if ownsClass(classId)
+          && request.resource.data.keys().hasOnly(['teacherUid','classId','challengeId','groupId','studentId','title','description','reward','status','createdAt','respondedAt','completedAt','cancelledAt'])
+          && request.resource.data.teacherUid == request.auth.uid
+          && request.resource.data.classId == classId
+          && request.resource.data.challengeId == challengeId
+          && request.resource.data.groupId is string
+          && request.resource.data.studentId is string
+          && exists(/databases/$(database)/documents/classes/$(classId)/students/$(request.resource.data.studentId))
+          && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80
+          && request.resource.data.description is string && request.resource.data.description.size() > 0 && request.resource.data.description.size() <= 500
+          && request.resource.data.reward is int && request.resource.data.reward >= 0 && request.resource.data.reward <= 100
+          && request.resource.data.status == 'pending'
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.respondedAt == null && request.resource.data.completedAt == null && request.resource.data.cancelledAt == null;
+        allow update: if (anonymous() || passwordUser())
+          && ownStudent(classId, resource.data.studentId)
+          && resource.data.status == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','respondedAt'])
+          && request.resource.data.status in ['accepted','declined']
+          && request.resource.data.respondedAt is timestamp;
+        allow update: if ownsClass(classId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','completedAt','completedBy'])
+          && resource.data.status == 'accepted'
+          && request.resource.data.status == 'completed'
+          && request.resource.data.completedAt is timestamp
+          && request.resource.data.completedBy == request.auth.uid;
+        allow update: if ownsClass(classId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','cancelledAt'])
+          && resource.data.status in ['pending','accepted']
+          && request.resource.data.status == 'cancelled'
+          && request.resource.data.cancelledAt is timestamp;
+        allow delete: if false;
+      }
+      match /rewardSuggestions/{suggestionId} {
+        allow get, list: if ownsClass(classId) || ownStudent(classId, resource.data.studentId);
+        allow create: if (anonymous() || passwordUser())
+          && ownStudent(classId, request.resource.data.studentId)
+          && request.resource.data.keys().hasOnly(['teacherUid','classId','suggestionId','studentId','title','description','status','createdBy','createdAt','processedAt','processedBy','finalRewardId','rejectionReason'])
+          && request.resource.data.teacherUid == get(/databases/$(database)/documents/classes/$(classId)).data.teacherUid
+          && request.resource.data.classId == classId
+          && request.resource.data.suggestionId == suggestionId
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80
+          && request.resource.data.description is string && request.resource.data.description.size() > 0 && request.resource.data.description.size() <= 500
+          && request.resource.data.status == 'pending'
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.processedAt == null && request.resource.data.processedBy == null
+          && request.resource.data.finalRewardId == null && request.resource.data.rejectionReason == null;
+        allow update: if ownsClass(classId)
+          && resource.data.status == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','processedAt','processedBy','finalRewardId','rejectionReason'])
+          && request.resource.data.status in ['approved','rejected']
+          && request.resource.data.processedAt is timestamp
+          && request.resource.data.processedBy == request.auth.uid
+          && (request.resource.data.status != 'approved' || request.resource.data.finalRewardId is string)
+          && (request.resource.data.status != 'rejected' || request.resource.data.finalRewardId == null)
+          && (request.resource.data.rejectionReason == null || request.resource.data.rejectionReason is string && request.resource.data.rejectionReason.size() <= 300);
+        allow delete: if false;
+      }
       match /purchases/{purchaseId} {
         allow get, list: if ownsClass(classId) || ownStudent(classId, resource.data.studentId);
         allow create: if ownsClass(classId) && teacherOwnedNew(classId) && request.resource.data.purchaseId == purchaseId && request.resource.data.price is int && request.resource.data.price > 0;

@@ -1271,7 +1271,8 @@ body {
 <link rel="stylesheet" href="achievement-cabin.css?v=20261015-2">
 <link rel="stylesheet" href="analytics.css?v=20260929">
 <link rel="stylesheet" href="sound.css?v=20260929">
-<link rel="stylesheet" href="student-dashboard.css?v=20261016-2">
+<link rel="stylesheet" href="student-dashboard.css?v=20261216-engagement1">
+<link rel="stylesheet" href="challenges.css?v=20261216">
 <link rel="stylesheet" href="transaction-modal.css?v=20261015">
 <link rel="stylesheet" href="history-modal.css?v=20261015-2">
 <link rel="stylesheet" href="selection-backdrops.css?v=20260929">
@@ -1637,13 +1638,13 @@ window.PIRATE_SECURE_MODE = !window.PIRATE_DEMO_MODE;
 window.PIRATE_AUTH_TEST_MODE = ['localhost', '127.0.0.1'].includes(location.hostname)
   && new URLSearchParams(location.search).get('emulator') === '1';
 window.secureAuthReady = window.PIRATE_SECURE_MODE
-  ? import('./secure-auth.js?v=20261016-panel3')
+  ? import('./secure-auth.js?v=20261216-engagement1')
   : Promise.resolve(null);
 </script>
 <script src="pin-auth.js?v=20261015"></script>
 <script src="economy.js?v=20261015"></script>
 <script src="achievements.js?v=20261015-2"></script>
-<script src="demo-data.js?v=20261216"></script>
+<script src="demo-data.js?v=20261216-engagement1"></script>
 <script>
 const AVATARS = ['\u{1F3F4}\u200D\u2620\uFE0F', '\u26F5', '\u{1F6A2}', '\u{1F6F6}', '\u{1F99C}', '\u{1F419}', '\u{1F988}', '\u{1F420}', '\u{1F30A}', '\u{1F5E1}\uFE0F'];
 const STUDENT_AVATARS = [
@@ -3078,9 +3079,11 @@ function init() {
 init();
 </script>
 <script src="sound.js?v=20260929"></script>
-<script src="teacher.js?v=20261015"></script>
+<script src="teacher.js?v=20261216-engagement1"></script>
 <script src="login.js?v=20261216-2"></script>
-<script src="student-dashboard.js?v=20261016"></script>
+<script src="student-notifications.js?v=20261216"></script>
+<script src="student-dashboard.js?v=20261216-engagement1"></script>
+<script src="challenges.js?v=20261216"></script>
 <script src="achievement-cabin.js?v=20261015-2"></script>
 <script type="module">
   if (!window.PIRATE_SECURE_MODE && !window.PIRATE_DEMO_MODE) {

@@ -1,0 +1,89 @@
+.engagement-overlay { z-index: 2100; padding: 22px; background: rgba(3, 21, 33, .72); backdrop-filter: blur(7px); }
+.engagement-dialog { width: min(1120px, 96vw); max-height: 92vh; overflow: hidden; border: 1px solid rgba(211, 166, 68, .55); border-radius: 24px; background: #f9f2df; box-shadow: 0 26px 80px rgba(0,0,0,.42); color: #173a46; position: relative; }
+.engagement-close { position: absolute; z-index: 2; right: 20px; top: 18px; width: 38px; height: 38px; border: 0; border-radius: 50%; background: rgba(255,255,255,.14); color: #fff; font-size: 26px; cursor: pointer; }
+.engagement-header { min-height: 108px; padding: 24px 72px 22px 30px; display: flex; align-items: center; gap: 18px; color: #fff; background: radial-gradient(circle at 75% 20%, rgba(80,192,185,.32), transparent 30%), linear-gradient(135deg,#0d4656,#092d3b); }
+.engagement-header.suggestion { background: radial-gradient(circle at 74% 20%, rgba(245,190,57,.28), transparent 30%), linear-gradient(135deg,#183d50,#102b38); }
+.engagement-header > span { width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; color: #ffd26b; background: rgba(255,255,255,.11); border: 1px solid rgba(255,210,107,.4); }
+.engagement-header svg { width: 29px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.engagement-header h2 { margin: 0 0 4px; font: 700 27px/1.1 Georgia,serif; color: #fff; }
+.engagement-header p { margin: 0; color: #cce3e5; font-size: 14px; }
+.engagement-layout { display: grid; grid-template-columns: minmax(310px, .82fr) minmax(410px, 1.18fr); max-height: calc(92vh - 108px); overflow: hidden; }
+.engagement-form { padding: 24px; overflow-y: auto; border-right: 1px solid #dfd1af; background: #fffaf0; }
+.engagement-form > label, .suggestion-decision > label { display: block; margin-bottom: 15px; color: #31505a; font-size: 12px; font-weight: 800; letter-spacing: .03em; }
+.engagement-form input, .engagement-form textarea, .suggestion-decision input, .suggestion-decision select { width: 100%; margin-top: 7px; padding: 11px 12px; border: 1px solid #cdbf9d; border-radius: 10px; background: #fff; color: #173a46; font: 500 14px/1.35 inherit; outline: 0; box-sizing: border-box; }
+.engagement-form input:focus, .engagement-form textarea:focus, .suggestion-decision input:focus, .suggestion-decision select:focus { border-color: #168a8a; box-shadow: 0 0 0 3px rgba(22,138,138,.12); }
+.engagement-coin-input { display: flex; align-items: center; gap: 8px; margin-top: 7px; padding: 0 11px; border: 1px solid #cdbf9d; border-radius: 10px; background: #fff; }
+.engagement-coin-input img { width: 26px; height: 26px; object-fit: contain; }
+.engagement-coin-input input { min-width: 0; margin: 0; padding-left: 0; border: 0; box-shadow: none; }
+.engagement-coin-input span { white-space: nowrap; color: #7d765f; font-size: 12px; }
+.engagement-form fieldset { margin: 4px 0 18px; padding: 0; border: 0; }
+.engagement-form legend { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 9px; color: #31505a; font-size: 12px; font-weight: 800; }
+.engagement-form legend button { border: 0; background: none; color: #087c80; font-weight: 800; cursor: pointer; }
+.challenge-students { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; max-height: 190px; overflow-y: auto; padding: 2px; }
+.challenge-student-option input { position: absolute; opacity: 0; pointer-events: none; }
+.challenge-student-option > span { min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid #dfd2b5; border-radius: 10px; background: #fff; cursor: pointer; transition: .18s ease; }
+.challenge-student-option input:checked + span { border-color: #0c8b87; background: #e8f7f3; box-shadow: inset 0 0 0 1px #0c8b87; }
+.challenge-student-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: #d7ecdf; }
+.challenge-student-option b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.challenge-student-option i { width: 19px; height: 19px; display: grid; place-items: center; border-radius: 50%; color: transparent; background: #ece5d2; font-style: normal; }
+.challenge-student-option input:checked + span i { color: #fff; background: #0c8b87; }
+.engagement-primary { width: 100%; display: flex; justify-content: center; gap: 12px; padding: 13px 18px; border: 0; border-radius: 11px; color: #fff; background: linear-gradient(135deg,#087f7e,#075d67); box-shadow: 0 9px 22px rgba(7,93,103,.22); font-weight: 800; cursor: pointer; }
+.engagement-list-panel { min-height: 430px; overflow: hidden; display: flex; flex-direction: column; }
+.engagement-list-heading { padding: 19px 24px 14px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e4d7b8; }
+.engagement-list-heading h3 { margin: 0 0 3px; font: 700 20px Georgia,serif; color: #173a46; }
+.engagement-list-heading p { margin: 0; color: #7d765f; font-size: 12px; }
+.engagement-list-heading > b { min-width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #0b7b7c; }
+.engagement-list { padding: 16px 20px 24px; overflow-y: auto; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.engagement-item, .suggestion-card { padding: 15px; border: 1px solid #ded0ae; border-radius: 14px; background: rgba(255,255,255,.84); box-shadow: 0 5px 16px rgba(55,43,17,.06); }
+.engagement-item.status-accepted { border-color: #30a699; box-shadow: 0 0 0 2px rgba(48,166,153,.09), 0 8px 20px rgba(16,105,104,.09); }
+.engagement-item.status-completed { background: #eef8ee; border-color: #a9cdaa; }
+.engagement-item.status-declined, .engagement-item.status-cancelled { opacity: .7; }
+.engagement-item-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.engagement-status { padding: 4px 8px; border-radius: 999px; background: #efe7d2; color: #665c45; font-size: 10px; font-weight: 800; text-transform: uppercase; }
+.status-accepted .engagement-status { color: #08726d; background: #daf2ed; }
+.status-completed .engagement-status { color: #39743c; background: #dbefdc; }
+.engagement-item-top b { display: flex; align-items: center; gap: 3px; color: #9c6900; font-size: 12px; }
+.engagement-item-top img { width: 21px; }
+.engagement-item h4 { margin: 11px 0 6px; color: #173a46; font-size: 15px; }
+.engagement-item p { min-height: 38px; margin: 0 0 9px; color: #586d70; font-size: 12px; line-height: 1.45; }
+.engagement-item small { color: #867b62; font-weight: 700; }
+.engagement-item button { width: 100%; margin-top: 10px; padding: 9px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer; }
+.challenge-complete { border: 0; color: #fff; background: #0b817c; }
+.challenge-cancel { border: 1px solid #d5c7a6; color: #736852; background: #fff; }
+.engagement-empty { grid-column: 1/-1; min-height: 220px; display: grid; place-items: center; align-content: center; gap: 7px; text-align: center; color: #81755c; }
+.engagement-empty > span { font-size: 36px; }
+.engagement-empty strong { color: #344f55; }
+.engagement-empty p { margin: 0; font-size: 12px; }
+.suggestion-dialog { width: min(920px, 96vw); }
+.suggestions-list { max-height: calc(92vh - 108px); overflow-y: auto; padding: 22px; display: grid; gap: 14px; }
+.suggestion-card header { display: flex; align-items: center; gap: 11px; }
+.suggestion-card header > span { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; color: #fff; background: #d69a19; font-size: 19px; font-weight: 900; }
+.suggestion-card header > div { flex: 1; }
+.suggestion-card h3 { margin: 0 0 2px; color: #173a46; font: 700 18px Georgia,serif; }
+.suggestion-card header small { color: #7c735d; }
+.suggestion-card header > b { padding: 5px 9px; border-radius: 999px; color: #8d5d00; background: #fff0c8; font-size: 10px; text-transform: uppercase; }
+.suggestion-card > p { margin: 13px 0; color: #53696d; line-height: 1.5; }
+.suggestion-card.status-approved { border-color: #a6cda7; background: #f2faf2; }
+.suggestion-card.status-rejected { opacity: .72; }
+.suggestion-card blockquote { margin: 12px 0 0; padding: 10px 12px; border-left: 3px solid #c68e79; background: #fff7f2; color: #7a5547; }
+.suggestion-decision { display: grid; grid-template-columns: 1fr 1.4fr .8fr; gap: 10px; align-items: end; padding-top: 12px; border-top: 1px solid #e7dcc1; }
+.suggestion-decision label { margin: 0; }
+.suggestion-decision > div { grid-column: 1/-1; display: flex; justify-content: flex-end; gap: 8px; }
+.suggestion-decision button { padding: 10px 14px; border-radius: 9px; border: 1px solid #ccbfa0; background: #fff; color: #6b6049; font-weight: 800; cursor: pointer; }
+.suggestion-decision button:last-child { border-color: #087c78; color: #fff; background: #087c78; }
+
+@media (max-width: 760px) {
+  .engagement-overlay { padding: 0; }
+  .engagement-dialog { width: 100%; max-height: 100dvh; min-height: 100dvh; border: 0; border-radius: 0; }
+  .engagement-header { min-height: 96px; padding: 18px 58px 18px 16px; }
+  .engagement-header > span { width: 45px; height: 45px; }
+  .engagement-header h2 { font-size: 21px; }
+  .engagement-layout { display: block; max-height: calc(100dvh - 96px); overflow-y: auto; }
+  .engagement-form { overflow: visible; border: 0; border-bottom: 1px solid #dfd1af; }
+  .engagement-list-panel { min-height: 360px; overflow: visible; }
+  .engagement-list { grid-template-columns: 1fr; overflow: visible; }
+  .challenge-students { grid-template-columns: 1fr; }
+  .suggestions-list { max-height: calc(100dvh - 96px); }
+  .suggestion-decision { grid-template-columns: 1fr; }
+  .suggestion-decision > div { grid-column: auto; flex-direction: column-reverse; }
+}

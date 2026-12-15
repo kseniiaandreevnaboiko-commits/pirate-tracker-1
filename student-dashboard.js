@@ -30,6 +30,11 @@
     ['tasks','Мои задания','Продолжай развиваться','student-card-tasks-v2.webp'],
     ['settings','Настройки','Настрой свой путь','student-card-settings-v2.webp']
   ];
+  const noticeState = {
+    key: '', queue: [], current: null, pendingIds: new Set(),
+    recentAchievements: new Set(), recentChallenges: new Set(), fallbackSeen: new Map(), timer: null
+  };
+  const rewardParticles = Array.from({length:18},(_,index)=>`<i style="--i:${index};--x:${(index*37)%101 - 50}px;--r:${(index*47)%180 - 90}deg"></i>`).join('');
 
   function card([id,title,subtitle,image]) {
     return `<button class="sd-action-card sd-card-${id}" type="button" onclick="openStudentDashboardSection('${id}')"><img src="${image}" alt=""><span class="sd-card-shade"></span><span class="sd-card-copy"><strong>${title}</strong><small>${subtitle}</small></span><span class="sd-card-arrow">${svg('arrow')}</span></button>`;
@@ -87,7 +92,21 @@
         <div class="sd-motto">${svg('anchor')}<span>Большие цели начинаются с маленьких шагов!</span></div>
       </main>
     </div>
-    <div id="modal-student-section" class="modal-overlay sd-section-overlay" onclick="closeModalOverlay(event)"><section class="sd-section-dialog" role="dialog" aria-modal="true"><button class="sd-section-close" onclick="closeModal('modal-student-section')" aria-label="Закрыть">×</button><div id="sd-section-content"></div></section></div>`;
+    <div id="modal-student-section" class="modal-overlay sd-section-overlay" onclick="closeModalOverlay(event)"><section class="sd-section-dialog" role="dialog" aria-modal="true"><button class="sd-section-close" onclick="closeModal('modal-student-section')" aria-label="Закрыть">×</button><div id="sd-section-content"></div></section></div>
+    <div id="sd-reward-notice" class="sd-reward-notice" role="dialog" aria-modal="true" aria-live="assertive" aria-labelledby="sd-notice-title">
+      <div class="sd-reward-particles" aria-hidden="true">${rewardParticles}</div>
+      <section class="sd-reward-dialog">
+        <span id="sd-notice-kicker" class="sd-notice-kicker">Новая награда</span>
+        <div id="sd-notice-icon" class="sd-notice-icon"></div>
+        <h2 id="sd-notice-title">Отличная новость!</h2>
+        <p id="sd-notice-description"></p>
+        <blockquote id="sd-notice-comment" hidden></blockquote>
+        <div id="sd-notice-bonus" class="sd-notice-bonus" hidden></div>
+        <div id="sd-notice-challenge-actions" class="sd-notice-challenge-actions" hidden><button type="button" onclick="answerStudentChallengeFromNotice('declined')">Отклонить</button><button type="button" onclick="answerStudentChallengeFromNotice('accepted')">Принять вызов</button></div>
+        <button id="sd-notice-next" class="sd-notice-next" type="button" onclick="dismissStudentRewardNotice()">Отлично!</button>
+        <small id="sd-notice-counter"></small>
+      </section>
+    </div>`;
   }
 
   function currentData() {
@@ -96,8 +115,134 @@
     return {student, cls};
   }
 
+  function readSeen(key) {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(key) || 'null');
+      return new Set(Array.isArray(parsed?.seen) ? parsed.seen : []);
+    } catch (error) { return new Set(noticeState.fallbackSeen.get(key) || []); }
+  }
+
+  function writeSeen(key, seen) {
+    const values = [...seen].slice(-300);
+    noticeState.fallbackSeen.set(key, values);
+    try { localStorage.setItem(key, JSON.stringify({ seen: values, updatedAt: Date.now() })); } catch (error) {}
+  }
+
+  function markSeen(events) {
+    if (!noticeState.key || !events.length) return;
+    const seen = readSeen(noticeState.key);
+    events.forEach(event => seen.add(event.id));
+    writeSeen(noticeState.key, seen);
+  }
+
+  function updateNoticeIndicators() {
+    document.querySelector('.sd-card-achievements')?.classList.toggle('has-new-reward', noticeState.recentAchievements.size > 0);
+    document.querySelector('.sd-card-tasks')?.classList.toggle('has-new-reward', noticeState.recentChallenges.size > 0);
+  }
+
+  function scheduleNotifications(student, cls) {
+    if (!window.PirateStudentNotifications) return;
+    const key = window.PirateStudentNotifications.storageKey(cls.id, student.id);
+    if (noticeState.key !== key) {
+      clearTimeout(noticeState.timer);
+      noticeState.key = key; noticeState.queue = []; noticeState.current = null;
+      noticeState.pendingIds.clear(); noticeState.recentAchievements.clear(); noticeState.recentChallenges.clear();
+      document.getElementById('sd-reward-notice')?.classList.remove('active');
+    }
+    const events = window.PirateStudentNotifications.collectEvents({ student, cls, automaticAchievements: AUTO_ACHIEVEMENTS });
+    const seen = readSeen(key);
+    const unavailable = new Set([...seen, ...noticeState.pendingIds, ...(noticeState.current ? [noticeState.current.id] : [])]);
+    const {queue, skipped} = window.PirateStudentNotifications.selectUnseen(events, unavailable, 5);
+    markSeen(skipped);
+    queue.forEach(event => {
+      noticeState.queue.push(event); noticeState.pendingIds.add(event.id);
+      if (event.type === 'achievement') noticeState.recentAchievements.add(event.achievementId);
+      if (event.type === 'challenge') noticeState.recentChallenges.add(event.challengeId);
+    });
+    updateNoticeIndicators();
+    if (!noticeState.current && noticeState.queue.length) {
+      clearTimeout(noticeState.timer);
+      noticeState.timer = setTimeout(showNextNotice, 450);
+    }
+  }
+
+  function showNextNotice() {
+    const layer = document.getElementById('sd-reward-notice');
+    if (!layer || noticeState.current || !noticeState.queue.length) return;
+    const event = noticeState.queue.shift();
+    noticeState.pendingIds.delete(event.id); noticeState.current = event; markSeen([event]);
+    layer.className = `sd-reward-notice active type-${event.type}`;
+    document.getElementById('sd-notice-kicker').textContent = event.type === 'fincoins' ? 'Новое начисление' : event.type === 'challenge' ? 'Тебе бросили вызов' : event.type === 'suggestion' ? 'Ответ учителя' : 'Новое достижение';
+    document.getElementById('sd-notice-title').textContent = event.title;
+    document.getElementById('sd-notice-description').textContent = event.description || '';
+    document.getElementById('sd-notice-icon').innerHTML = event.type === 'fincoins'
+      ? '<img src="Монета.webp" alt="Финкоины">'
+      : event.type === 'challenge' ? '<img src="свиток.webp" alt="Вызов">' : event.type === 'suggestion' ? '<img src="reward-treasure-chest.webp" alt="Награда">' : `<img src="${safe(event.iconPath)}" alt="Достижение">`;
+    const comment = document.getElementById('sd-notice-comment');
+    comment.hidden = !event.teacherComment; comment.textContent = event.teacherComment ? `«${event.teacherComment}»` : '';
+    const bonus = document.getElementById('sd-notice-bonus');
+    const bonusValue = event.type === 'challenge' ? event.reward : event.fincoins;
+    bonus.hidden = !bonusValue; bonus.innerHTML = bonusValue ? `<img src="Монета.webp" alt=""> Награда: +${Number(bonusValue).toLocaleString('ru-RU')} финкоинов` : '';
+    const actions = document.getElementById('sd-notice-challenge-actions');
+    actions.hidden = event.type !== 'challenge';
+    document.getElementById('sd-notice-next').hidden = event.type === 'challenge';
+    document.getElementById('sd-notice-next').textContent = noticeState.queue.length ? 'Следующая награда' : 'Отлично!';
+    document.getElementById('sd-notice-counter').textContent = noticeState.queue.length ? `Ещё событий: ${noticeState.queue.length}` : '';
+    if (event.type === 'fincoins') {
+      const balance = document.querySelector('.sd-balance'); balance?.classList.remove('is-reward-pulse');
+      requestAnimationFrame(() => balance?.classList.add('is-reward-pulse'));
+      window.PirateSound?.play('coin');
+    } else window.PirateSound?.play(event.type === 'achievement' ? 'achievement' : 'reward');
+  }
+
+  window.dismissStudentRewardNotice = function() {
+    const layer = document.getElementById('sd-reward-notice');
+    layer?.classList.remove('active');
+    noticeState.current = null;
+    setTimeout(showNextNotice, 260);
+  };
+
+  window.respondStudentChallenge = async function(challengeId, response) {
+    const {student, cls} = currentData();
+    const challenge = cls?.challenges?.find(item => item.id === challengeId && item.studentId === student?.id);
+    if (!challenge || challenge.status !== 'pending') return;
+    if (window.SecureData) await window.SecureData.respondChallenge(cls.id, challengeId, response);
+    else {
+      challenge.status = response; challenge.respondedAt = new Date().toISOString(); saveData(); render();
+    }
+    noticeState.recentChallenges.delete(challengeId); updateNoticeIndicators();
+    showToast(response === 'accepted' ? 'Вызов принят! Удачи на маршруте.' : 'Вызов отклонён.');
+    if (document.getElementById('modal-student-section')?.classList.contains('active')) openStudentDashboardSection('tasks');
+  };
+
+  window.submitStudentRewardSuggestion = async function(event) {
+    event.preventDefault();
+    const {student, cls} = currentData();
+    if (!student || !cls) return;
+    const title = document.getElementById('student-suggestion-title')?.value.trim() || '';
+    const description = document.getElementById('student-suggestion-description')?.value.trim() || '';
+    try {
+      if (window.SecureData) await window.SecureData.createRewardSuggestion(cls.id, student.id, {title, description});
+      else {
+        cls.rewardSuggestions ||= [];
+        cls.rewardSuggestions.push({id:`suggestion_${Date.now()}`,studentId:student.id,title,description,status:'pending',createdAt:new Date().toISOString()});
+        saveData(); render();
+      }
+      event.target.reset();
+      window.PirateSound?.play('success'); showToast('Идея отправлена учителю!');
+      openStudentDashboardSection('tasks');
+    } catch (error) { showToast(error.message); }
+  };
+
+  window.answerStudentChallengeFromNotice = async function(response) {
+    const event = noticeState.current;
+    if (!event || event.type !== 'challenge') return;
+    try { await window.respondStudentChallenge(event.challengeId, response); window.dismissStudentRewardNotice(); }
+    catch (error) { showToast(error.message); }
+  };
+
   function render() {
-    const {student} = currentData();
+    const {student, cls} = currentData();
     if (!student) { if (appData?.currentUser?.role === 'student') logout(); return; }
     const balance = getStudentBalance(student);
     const earned = getStudentLifetimeEarned(student);
@@ -122,6 +267,7 @@
     document.getElementById('sd-progress-target').textContent = next ? ` из ${next.min.toLocaleString('ru-RU')} финкоинов` : ' финкоинов';
     progressCard?.classList.toggle('is-complete', !next);
     requestAnimationFrame(() => positionVoyageMarker(progress));
+    if (cls) scheduleNotifications(student, cls);
   }
 
   function positionVoyageMarker(progressPercent) {
@@ -166,7 +312,7 @@
     if (type === 'leaderboard') {
       body = [...cls.students].sort((a,b)=>getStudentLifetimeEarned(b)-getStudentLifetimeEarned(a)).map((s,i)=>`<div class="sd-list-row ${s.id===student.id?'current':''}"><b>${i+1}</b>${renderStudentAvatar(s,'sd-list-avatar')}<span>${safe(s.name)}${s.id===student.id?' · вы':''}</span><strong>${getStudentLifetimeEarned(s).toLocaleString('ru-RU')}</strong></div>`).join('');
     } else if (type === 'achievements') {
-      body = `<div class="sd-achievement-grid">${achievementRows(student,cls).map(a=>`<article class="${a.earned?'earned':'locked'}"><span class="sd-achievement-icon"><img src="${safe(a.iconPath || 'assets/achievements/12-star.webp')}" alt=""></span><strong>${safe(a.name)}</strong><small>${safe(a.desc || a.description || '')}</small></article>`).join('')}</div>`;
+      body = `<div class="sd-achievement-grid">${achievementRows(student,cls).map(a=>`<article class="${a.earned?'earned':'locked'}${noticeState.recentAchievements.has(a.id)?' just-earned':''}"><span class="sd-achievement-icon"><img src="${safe(a.iconPath || 'assets/achievements/12-star.webp')}" alt=""></span><strong>${safe(a.name)}</strong><small>${safe(a.desc || a.description || '')}</small></article>`).join('')}</div>`;
     } else if (type === 'statistics') {
       const tx=(cls.transactions||[]).filter(t=>t.student_id===student.id); const income=getStudentLifetimeEarned(student); const spent=Math.abs(tx.filter(t=>t.amount<0).reduce((s,t)=>s+t.amount,0));
       const flowTotal=Math.max(1,income+spent); const incomePart=Math.round(income/flowTotal*100); const spentPart=100-incomePart;
@@ -180,11 +326,21 @@
       <div class="sd-history-heading"><div><strong>Последние операции</strong><span>История начислений и покупок</span></div></div>
       <div class="sd-history">${tx.slice().sort((a,b)=>new Date(b.timestamp)-new Date(a.timestamp)).slice(0,8).map(t=>{const amount=getTransactionDisplayAmount(t);return `<div class="sd-transaction ${amount>=0?'income':'expense'}"><span class="sd-transaction-icon">${svg('arrow')}</span><div><strong>${safe(t.description || (amount>=0?'Начисление':'Покупка'))}</strong><time>${safe(dated(t))}</time></div><b>${amount>0?'+':amount<0?'−':''}${Math.abs(amount).toLocaleString('ru-RU')}${isLifetimeOnlyTransaction(t)?' к заработку':''}</b></div>`}).join('') || '<p class="sd-empty">Операций пока нет</p>'}</div>`;
     } else if (type === 'tasks') {
-      const requests=(cls.requests||[]).filter(r=>r.student_id===student.id); body=requests.length?requests.map(r=>`<div class="sd-list-row sd-detail-row"><b>${r.status==='approved'?'✓':'•'}</b><span>${safe(r.reward_name || 'Заявка на награду')}</span><strong>${r.status==='approved'?'Выполнено':'На проверке'}</strong></div>`).join(''):'<p class="sd-empty">Новых заданий пока нет. Капитан скоро подготовит следующий маршрут.</p>';
+      const challenges=(cls.challenges||[]).filter(item=>item.studentId===student.id).sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+      const suggestions=(cls.rewardSuggestions||[]).filter(item=>item.studentId===student.id).sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+      const statusLabel={pending:'Новый вызов',accepted:'Принят · выполняется',declined:'Отклонён',completed:'Выполнен',cancelled:'Отменён учителем'};
+      const challengesHtml=challenges.length?`<div class="sd-challenge-list">${challenges.map(challenge=>`<article class="sd-challenge-card status-${challenge.status}"><header><span>${challenge.status==='completed'?'✓':challenge.status==='accepted'?'⚓':'!'}</span><div><strong>${safe(challenge.title)}</strong><small>${statusLabel[challenge.status]||challenge.status}</small></div><b><img src="Монета.webp" alt=""> +${Number(challenge.reward||0)}</b></header><p>${safe(challenge.description)}</p>${challenge.status==='pending'?`<div class="sd-challenge-actions"><button onclick="respondStudentChallenge('${challenge.id}','declined').catch(error=>showToast(error.message))">Отклонить</button><button onclick="respondStudentChallenge('${challenge.id}','accepted').catch(error=>showToast(error.message))">Принять вызов</button></div>`:''}</article>`).join('')}</div>`:'<p class="sd-empty">Активных вызовов пока нет. Капитан скоро подготовит новый маршрут.</p>';
+      const suggestionStatus={pending:'На рассмотрении',approved:'Одобрена · появилась в магазине',rejected:'Отклонена'};
+      const suggestionsHtml=suggestions.length?`<div class="sd-suggestion-history">${suggestions.map(item=>`<article class="status-${item.status}"><span>${item.status==='approved'?'✓':item.status==='rejected'?'×':'…'}</span><div><strong>${safe(item.title)}</strong><small>${suggestionStatus[item.status]||item.status}</small>${item.rejectionReason?`<p>${safe(item.rejectionReason)}</p>`:''}</div></article>`).join('')}</div>`:'<p class="sd-suggestion-empty">Ты ещё не предлагал свои награды.</p>';
+      body=`<section class="sd-task-block"><div class="sd-task-heading"><div><strong>Вызовы от учителя</strong><span>Принимай задания и получай финкоины после подтверждения</span></div></div>${challengesHtml}</section>
+        <section class="sd-reward-suggestion"><div class="sd-suggestion-intro"><span>💡</span><div><strong>Предложи свою награду</strong><p>Есть идея, на что хотелось бы обменять финкоины? Расскажи учителю.</p></div></div><form onsubmit="submitStudentRewardSuggestion(event)"><label>Название<input id="student-suggestion-title" maxlength="80" required placeholder="Например: выбрать музыку на уроке"></label><label>Почему это будет здорово<textarea id="student-suggestion-description" maxlength="500" rows="3" required placeholder="Опиши свою идею"></textarea></label><button type="submit">Отправить идею учителю →</button></form><div class="sd-suggestion-heading">Мои предложения</div>${suggestionsHtml}</section>`;
     } else {
       body=`<div class="sd-settings-card">${renderStudentAvatar(student,'sd-settings-avatar')}<div><strong>${safe(student.name)}</strong><span>${safe(getRank(getStudentLifetimeEarned(student)).name)}</span><small>Профиль ученика управляется учителем</small></div></div>`;
     }
     content.innerHTML=`<header><span>${svg(type==='leaderboard'?'trophy':type==='achievements'?'star':type==='statistics'?'chart':type==='tasks'?'scroll':'settings')}</span><div><h2>${heading}</h2><p>Личный кабинет ученика</p></div></header><div class="sd-section-body">${body}</div>`;
+    if (type === 'achievements') noticeState.recentAchievements.clear();
+    if (type === 'tasks') noticeState.recentChallenges.clear();
+    updateNoticeIndicators();
     document.getElementById('modal-student-section').dataset.section = type;
     openModal('modal-student-section');
   };

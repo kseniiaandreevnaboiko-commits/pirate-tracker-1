@@ -79,6 +79,17 @@
       { id: 'demo-request-4', student_id: 'demo-dima', reward_id: 'demo-reward-hint', reward_name: 'Дополнительная подсказка', status: 'approved', createdAt: ago(2), processedAt: ago(1) }
     ];
 
+    const challenges = [
+      { id: 'demo-challenge-vera', groupId: 'demo-group-budget', studentId: 'demo-vera', title: 'Финансовый детектив', description: 'Найти три способа разумно сократить расходы на неделю.', reward: 20, status: 'accepted', createdAt: ago(1, 11), respondedAt: ago(1, 13) },
+      { id: 'demo-challenge-misha', groupId: 'demo-group-savings', studentId: 'demo-misha', title: 'Капитан бюджета', description: 'Составить личный план накопления на выбранную цель.', reward: 15, status: 'pending', createdAt: ago(0, 9), respondedAt: null },
+      { id: 'demo-challenge-sofia', groupId: 'demo-group-home', studentId: 'demo-sofia', title: 'Семейный штурман', description: 'Обсудить дома одну полезную финансовую привычку.', reward: 10, status: 'completed', createdAt: ago(4, 10), respondedAt: ago(3, 10), completedAt: ago(2, 15) }
+    ];
+
+    const rewardSuggestions = [
+      { id: 'demo-suggestion-vera', studentId: 'demo-vera', title: 'Выбрать музыку на перемене', description: 'Один раз выбрать добрую песню для всего класса.', status: 'pending', createdAt: ago(0, 12), processedAt: null },
+      { id: 'demo-suggestion-sofia', studentId: 'demo-sofia', title: 'Пиратская наклейка', description: 'Получить наклейку за накопленные финкоины.', status: 'approved', createdAt: ago(5, 12), processedAt: ago(4, 12), finalRewardId: 'demo-reward-notebook' }
+    ];
+
     return {
       classes: [{
         id: 'demo-class',
@@ -87,6 +98,8 @@
         transactions,
         rewards,
         requests,
+        challenges,
+        rewardSuggestions,
         achievements: [
           { id: 'demo-teamwork', name: 'Командный штурман', description: 'Помогать экипажу двигаться к общей цели', iconPath: 'assets/achievements/08-wheel.webp', rarity: 'rare', fincoins: 10, awarded_to: ['demo-vera'] },
           { id: 'demo-presentation', name: 'Смелый докладчик', description: 'Уверенно представить финансовый проект', iconPath: 'assets/achievements/02-compass.webp', rarity: 'common', fincoins: 5, awarded_to: ['demo-sofia'] }
