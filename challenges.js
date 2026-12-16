@@ -32,9 +32,16 @@
         <section class="engagement-dialog challenge-dialog" role="dialog" aria-modal="true" aria-labelledby="challenge-manager-title">
           <button class="engagement-close" type="button" onclick="closeModal('modal-challenges-manager')" aria-label="Закрыть">×</button>
           <header class="engagement-header"><span>${icon('M4 19h16M6 17 4 7l5 3 3-6 3 6 5-3-2 10H6Z')}</span><div><small>КАПИТАНСКИЙ ЖУРНАЛ</small><h2 id="challenge-manager-title">Новый вызов экипажу</h2><p>Задайте цель, выберите участников и назначьте награду</p></div></header>
+          <section id="challenge-template-picker" class="challenge-template-picker" hidden>
+            <header><div><small>БИБЛИОТЕКА ЗАДАНИЙ</small><h3>Выберите готовый вызов</h3><p>Нажмите на карточку — условия и награда появятся в форме автоматически</p></div><button type="button" onclick="toggleChallengeTemplatePicker(false)" aria-label="Закрыть каталог">×</button></header>
+            <div class="challenge-template-catalog">
+              <section><div class="challenge-template-group-title"><span>🚀</span><div><strong>Большие миссии</strong><small>Проекты на неделю или месяц · награда 60–100</small></div></div><div class="challenge-template-grid">${challengeTemplates.map((item,index)=>({item,index})).filter(({item})=>item.mission).map(({item,index})=>`<button type="button" data-template-index="${index}" class="mission" onclick="applyChallengeTemplate(${index})"><span>${item.icon}</span><div><strong>${item.title}</strong><p>${item.description}</p><small>${item.duration} · ${item.reward} финкоинов</small></div><b>→</b></button>`).join('')}</div></section>
+              <section><div class="challenge-template-group-title"><span>⚡</span><div><strong>Быстрые вызовы</strong><small>Небольшие задания для одного урока или недели</small></div></div><div class="challenge-template-grid quick">${challengeTemplates.map((item,index)=>({item,index})).filter(({item})=>!item.mission).map(({item,index})=>`<button type="button" data-template-index="${index}" onclick="applyChallengeTemplate(${index})"><span>${item.icon}</span><div><strong>${item.title}</strong><p>${item.description}</p><small>${item.reward} финкоинов</small></div><b>→</b></button>`).join('')}</div></section>
+            </div>
+          </section>
           <div class="engagement-layout">
             <form id="challenge-form" class="engagement-form" onsubmit="submitTeacherChallenge(event)">
-              <section class="challenge-templates"><div><strong>Готовые идеи</strong><small>Сначала большие миссии, затем быстрые вызовы</small></div><div class="challenge-template-list">${challengeTemplates.map((item,index)=>({item,index})).sort((left,right)=>Number(Boolean(right.item.mission))-Number(Boolean(left.item.mission))).map(({item,index})=>`<button type="button" data-template-index="${index}" class="${item.mission?'mission':''}" onclick="applyChallengeTemplate(${index})"><span>${item.icon}</span><b>${item.title}</b>${item.mission?`<em>${item.duration}</em>`:''}</button>`).join('')}</div></section>
+              <button class="challenge-template-trigger" type="button" onclick="toggleChallengeTemplatePicker(true)"><span>💡</span><div><strong>Выбрать готовый вызов</strong><small>12 идей: большие миссии и быстрые задания</small></div><b>Открыть каталог&nbsp; →</b></button>
               <div class="challenge-form-heading"><span>1</span><div><strong>Условия вызова</strong><small>Что нужно сделать и сколько финкоинов получит ученик</small></div></div>
               <div class="challenge-form-top"><label>Название<input id="challenge-title" maxlength="80" required placeholder="Финансовый детектив"></label><label>Награда<div class="engagement-coin-input"><img src="Монета.webp" alt=""><input id="challenge-reward" type="number" min="0" max="100" value="10" required><span>финкоинов</span></div></label></div>
               <label>Описание задания<textarea id="challenge-description" maxlength="500" required rows="3" placeholder="Коротко опишите условия и ожидаемый результат"></textarea></label>
@@ -82,13 +89,23 @@
     inputs.forEach(input => { input.checked = value; });
   };
 
+  window.toggleChallengeTemplatePicker = function (open) {
+    const picker = document.getElementById('challenge-template-picker');
+    if (!picker) return;
+    picker.hidden = open === undefined ? !picker.hidden : !open;
+    if (!picker.hidden) picker.querySelector('.challenge-template-grid button')?.focus();
+  };
+
   window.applyChallengeTemplate = function (index) {
     const template = challengeTemplates[index];
     if (!template) return;
     document.getElementById('challenge-title').value = template.title;
     document.getElementById('challenge-description').value = template.description;
     document.getElementById('challenge-reward').value = template.reward;
-    document.querySelectorAll('.challenge-template-list button').forEach(button => button.classList.toggle('selected', Number(button.dataset.templateIndex) === index));
+    document.querySelectorAll('.challenge-template-grid button').forEach(button => button.classList.toggle('selected', Number(button.dataset.templateIndex) === index));
+    window.toggleChallengeTemplatePicker(false);
+    document.querySelector('.challenge-template-trigger strong').textContent = template.title;
+    document.querySelector('.challenge-template-trigger small').textContent = `${template.mission ? `Большая миссия · ${template.duration}` : 'Быстрый вызов'} · награда ${template.reward} финкоинов`;
     window.PirateSound?.play('click');
   };
 
